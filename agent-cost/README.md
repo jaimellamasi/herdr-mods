@@ -78,8 +78,11 @@ in `test/`. The views need no change.
 
 ## Tests
 
+Node's built-in test runner, no dependencies:
+
 ```sh
 node --test test/*.test.js
+node --test --experimental-test-coverage test/*.test.js   # with coverage
 ```
 
 ## Not covered yet

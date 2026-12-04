@@ -13,4 +13,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.15
-      - run: node --test agent-cost/test/*.test.js
+      # The views that draw (main, runner, compact, dashboard, ui) need Herdr to load, so only
+      # the helper, format.js and summary.js are measured.
+      - run: >-
+          node --test --experimental-test-coverage --test-coverage-exclude='agent-cost/test/**'
+          --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=85
+          agent-cost/test/*.test.js

@@ -19,10 +19,11 @@ layout's sidebar, and a full-window dashboard with 90 days of history.
   color, Today and Month columns. Models under $1 (or with no price) share one dim row ("2 others",
   or the model's name when it's alone).
 
-**Compact pane** (a block with `props.compact`, about 270px tall in a 268px sidebar): a 1px top
+**Compact pane** (a block with `props.compact`, about 290px tall in a 268px sidebar): a 1px top
 border; the month name in caps (10px, dim) and the all-tools month total with "↗"; per tool, sorted
-by month cost: a dot, name and month total; its limits on one wrapping line as
-`5h ━━ 92% 2h   wk ━━ 30% 10h` (28×3px bars); its models in whole dollars ("$394", "<$1").
+by month cost: a dot, name and month total; its limits,
+one line per limit, `Session ━━━━ 78% left · resets 9m` (name, a 3px bar filling the rest of
+the line, then the text); its models in whole dollars ("$394", "<$1").
 
 **Dashboard** (dialog overlay, 85% × 88%): range picker (7 days, 30 days, 90 days, This month);
 total cost (34px) with sessions; per tool cost, share, sessions and tokens; a daily cost chart per
@@ -37,7 +38,7 @@ Colors: Claude `#d97757`, Codex `#9b9b9b` (from the helper); bar tracks are the 
 - Cost updates about 300ms after any agent log changes (at most every 1.5s), with a 5-minute
   backstop; countdowns redraw every minute.
 - A limit turns amber when the pace since the window started would empty it before the reset: the
-  side panel says "runs out in 2h", the compact pane "out 2h". Under 5% left it turns red. A window
+  side panel says "runs out in 2h", the compact pane "out in 2h". Under 5% left it turns red. A window
   whose reset time has passed shows 100%.
 - Side panel: hovering a card adds each window's reset clock time, the % you'd have left at reset,
   and when the limits were last reported.

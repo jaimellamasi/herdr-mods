@@ -40,8 +40,6 @@ export const othersLabel = (minor) => (minor.length === 1 ? shortModel(minor[0].
 
 export const shortModel = (m) => (m ?? "").replace(/^claude-/, "");
 
-/** "Session" → "5h", "Weekly · Fable" → "wk Fable". */
-export const shortLimit = (label) => label.replace(/^Session/, "5h").replace(/^Weekly/, "wk").replace(" · ", " ");
 
 /** "6d 20h", "2h 5m", "4m". */
 export function span(ms) {
@@ -68,6 +66,14 @@ export function clock(ms) {
   if (days === 0) return time;
   if (days === 1) return `tomorrow ${time}`;
   return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]} ${time}`;
+}
+
+/** "78% left · resets 9m", or "· out in 2h" when the pace empties it before the reset. */
+export function leftLine(w) {
+  const left = `${Math.round(w.left)}% left`;
+  if (w.runsOutMs !== null) return `${left} · out in ${brief(w.runsOutMs)}`;
+  if (w.reset) return left;
+  return `${left} · resets ${brief(w.remainingMs)}`;
 }
 
 /**

@@ -2,27 +2,22 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { brief, dollars, othersLabel, shortLimit, shortModel, splitMinor, sumUsd, totalOf, windowState } from "./format.js";
+import { dollars, leftLine, othersLabel, shortModel, splitMinor, sumUsd, totalOf, windowState } from "./format.js";
 import { bar, dot } from "./ui.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LOW_LEFT = 5;
 
-/** "5h ━━ 92% 2h": % left, then the time to the reset, or an amber "out 2h" when the pace empties it first. */
+/** "Session ━━━━ 78% left · resets 9m", amber when the pace empties it before the reset, red when nearly empty. */
 function limit(tool, l, now, t) {
   const w = windowState(l, now);
-  const runsOut = w.runsOutMs !== null;
   let color = tool.color;
-  if (runsOut) color = t.ansi3;
+  if (w.runsOutMs !== null) color = t.ansi3;
   if (w.left <= LOW_LEFT) color = t.ansi1;
-  let when = brief(w.remainingMs);
-  if (runsOut) when = `out ${brief(w.runsOutMs)}`;
-  if (w.reset) when = "";
-  return h_flex().items_center().gap(4)
-    .child(div().text_size(10).text_color(t.dim).child(shortLimit(l.label)))
-    .child(div().w(28).child(bar(w.left, color, tool.color + "26", 3)))
-    .child(div().text_size(10.5).font_semibold().text_color(color === tool.color ? t.foreground : color).child(`${Math.round(w.left)}%`))
-    .child(div().text_size(9.5).text_color(runsOut ? t.ansi3 : t.dim).child(when));
+  return h_flex().items_center().gap(6).pl(12)
+    .child(div().flex_none().min_w(42).text_size(10).text_color(t.dim).child(l.label))
+    .child(div().flex_1().min_w(20).child(bar(w.left, color, tool.color + "26", 3)))
+    .child(div().flex_none().text_size(10).text_color(color === tool.color ? t.muted : color).child(leftLine(w)));
 }
 
 function modelRow(name, cost, dim, t) {
@@ -38,8 +33,7 @@ function agent(tool, now, t) {
       .child(dot(tool.color))
       .child(div().flex_1().text_size(11.5).font_semibold().child(tool.label))
       .child(div().text_size(11.5).font_semibold().child(totalOf(tool.month, dollars))))
-    .when(tool.limits.length > 0, (el) => el.child(h_flex().flex_wrap().gap_x(8).gap_y(2).pl(12)
-      .children(tool.limits.map((l) => limit(tool, l, now, t)))))
+    .children(tool.limits.map((l) => limit(tool, l, now, t)))
     .when(Boolean(tool.error), (el) => el.child(div().pl(12).text_size(10).text_color(t.ansi1).child(tool.error)))
     .children(major.map((m) => modelRow(shortModel(m.model), dollars(m.usd), false, t)))
     .when(minor.length > 0, (el) => el.child(modelRow(othersLabel(minor), totalOf(minor, dollars), true, t)));

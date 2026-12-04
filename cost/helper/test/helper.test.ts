@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
 import { test } from "node:test";
-import { brief, clock, dollars, othersLabel, shortLimit, splitMinor, totalOf, usd, windowState } from "../../mod/format.js";
+import { brief, clock, dollars, leftLine, othersLabel, splitMinor, totalOf, usd, windowState } from "../../mod/format.js";
 import { claude } from "../src/adapters/claude.ts";
 import { codex } from "../src/adapters/codex.ts";
 import { bucketOf, costOf, costParts, priceOf, type PriceTable } from "../src/pricing.ts";
@@ -207,8 +207,11 @@ test("brief: one rounded unit, to fit beside a limit's bar", () => {
   assert.deepEqual([brief(0), brief(45 * min), brief(150 * min), brief(6.6 * 24 * 60 * min), brief(-5)], ["0m", "45m", "3h", "7d", "0m"]);
 });
 
-test("shortLimit: short names for the limit windows", () => {
-  assert.deepEqual([shortLimit("Session"), shortLimit("Weekly"), shortLimit("Weekly · Fable")], ["5h", "wk", "wk Fable"]);
+test("leftLine: % left, then when it resets or, at the current pace, runs out", () => {
+  const min = 60_000;
+  assert.equal(leftLine({ left: 78.4, reset: false, remainingMs: 9 * min, runsOutMs: null }), "78% left · resets 9m");
+  assert.equal(leftLine({ left: 12, reset: false, remainingMs: 600 * min, runsOutMs: 120 * min }), "12% left · out in 2h");
+  assert.equal(leftLine({ left: 100, reset: true, remainingMs: 300 * min, runsOutMs: null }), "100% left");
 });
 
 test("lock: a lock left by a process that's gone is taken over at once", async () => {

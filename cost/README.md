@@ -20,11 +20,11 @@ A narrow right-hand panel:
   its cost today and this month. Models under $1 share one "others" row.
 
 **Compact pane**: the same mod as a small block, for a layout's sidebar. It shows this month's
-cost per agent and per model in whole dollars, and each limit as % left followed by the time to
-its reset (amber "out 2h" when the pace runs it out first). Add it to a layout as a block with
+cost per agent and per model in whole dollars, and each limit on its own line, like
+"Session 78% left · resets 9m" (amber "out in 2h" when the pace runs it out first). Add it to a layout as a block with
 `"content": { "mod": "cost", "props": { "compact": true } }`. To put it at the bottom of the
 default layout's sidebar, duplicate the default (`herdr-app do layout.clone '{"name":"main","as":"main-cost"}'`)
-and add the block to the `sidebar` column, just before `sidebar-footer`, with `"size": { "px": 270 }`.
+and add the block to the `sidebar` column, just before `sidebar-footer`, with `"size": { "px": 290 }`.
 
 **Dashboard**: click the panel's header ("Details ↗"), or run `mod.open cost` from the command
 palette, for a full-window view of the last 7, 30 or 90 days or this month: the total and each

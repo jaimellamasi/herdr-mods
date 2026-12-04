@@ -1,15 +1,17 @@
-import { join } from "node:path";
-import { filesSince } from "../files.ts";
-import { limit, speedOf, WEEK_MS, type Adapter, type Limit, type UsageEvent } from "../types.ts";
+// Codex: requests from the running token totals in its session logs (and their .zst archives),
+// plan and limits from the newest rate_limits those logs reported.
 
-const PLAN_WORDS: Record<string, string> = { prolite: "Pro Lite", pro: "Pro", plus: "Plus", business: "Business", team: "Team", enterprise: "Enterprise", edu: "Edu", free: "Free" };
-const planName = (t: unknown) =>
+import { join } from "node:path";
+import { filesSince, limit, speedOf, WEEK_MS } from "./common.js";
+
+const PLAN_WORDS = { prolite: "Pro Lite", pro: "Pro", plus: "Plus", business: "Business", team: "Team", enterprise: "Enterprise", edu: "Edu", free: "Free" };
+const planName = (t) =>
   typeof t === "string" ? t.replace(/^self_serve_/, "").split("_").map((w) => PLAN_WORDS[w] ?? w).join(" ") : null;
 
-const limitsOf = (rl: any, at: number): Limit[] =>
+const limitsOf = (rl, at) =>
   [rl?.primary, rl?.secondary].flatMap((w) => limit(w?.used_percent, w?.resets_at * 1000, (w?.window_minutes ?? 0) * 60_000, at));
 
-export const codex: Adapter = {
+export const codex = {
   app: "codex",
   label: "Codex",
   program: "codex",
@@ -27,7 +29,7 @@ export const codex: Adapter = {
   },
 
   parse(lines, memo) {
-    const events: UsageEvent[] = [];
+    const events = [];
     for (const line of lines) {
       // The model is set per turn; the tier per thread, again whenever it changes.
       if (line.includes('"turn_context"') || line.includes('"thread_settings_applied"')) {
@@ -49,10 +51,10 @@ export const codex: Adapter = {
       const info = row?.payload?.info;
       const total = info?.total_token_usage;
       if (!total) continue;
-      let prev = memo.prev as Record<string, number> | undefined;
+      let prev = memo.prev;
       // A smaller running total means the counter restarted.
       if (prev && (total.total_tokens ?? 0) < (prev.total_tokens ?? 0)) prev = undefined;
-      const d = (k: string) => Math.max(0, (total[k] ?? 0) - (prev?.[k] ?? 0));
+      const d = (k) => Math.max(0, (total[k] ?? 0) - (prev?.[k] ?? 0));
       memo.prev = total;
 
       const cached = d("cached_input_tokens");

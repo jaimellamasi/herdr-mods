@@ -3,18 +3,18 @@
 
 import { copyFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { STATUSLINE_FILE } from "./adapters/claude.ts";
-import { loadContext, readJson } from "./files.ts";
+import { STATUSLINE_FILE } from "./claude.js";
+import { context, readJson } from "./common.js";
 
 const MARK = "# herdr-cost";
-const ctx = await loadContext();
+const ctx = context();
 const settingsPath = join(ctx.claudeDir, "settings.json");
 const target = join(ctx.cacheDir, STATUSLINE_FILE);
 
 const save = `case "$input" in *rate_limits*) mkdir -p '${ctx.cacheDir}' && printf '%s' "$input" > '${target}.$$' && mv '${target}.$$' '${target}';; esac ${MARK}\n`;
 
-const settings = await readJson<any>(settingsPath, {});
-const current: string | undefined = settings.statusLine?.type === "command" ? settings.statusLine.command : undefined;
+const settings = await readJson(settingsPath, {});
+const current = settings.statusLine?.type === "command" ? settings.statusLine.command : undefined;
 
 if (current?.includes(MARK)) {
   console.log("Claude status line already shares its limits.");

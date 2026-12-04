@@ -1,4 +1,4 @@
-// Small pieces the side panel, the compact pane and the dashboard share.
+// Small pieces the compact pane and the dashboard share.
 
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
@@ -19,15 +19,12 @@ export function programIcon(program, size) {
   return icon.w(size).h(size).flex_none();
 }
 
-export function button(id, label, onClick, t) {
-  return div().id(id).flex_none().px(8).py(3).rounded(6).bg(t.raised).text_size(10.5).text_color(t.foreground).cursor_pointer()
-    .on_click((_e, cx) => onClick(cx))
-    .child(label);
-}
-
 /** Shown when Claude's limits need its status line wrapped; changes ~/.claude/settings.json only on click. */
-export const shareLimitsButton = (view, t) =>
-  button("share-limits", "Show Claude's limits", (cx) => view.runner.shareClaudeLimits(cx), t);
+export function shareLimitsButton(view, t) {
+  return div().id("share-limits").flex_none().px(8).py(3).rounded(6).bg(t.raised).text_size(10.5).text_color(t.foreground).cursor_pointer()
+    .on_click((_e, cx) => view.runner.shareClaudeLimits(cx))
+    .child("Show Claude's limits");
+}
 
 /** A row of buttons with the selected one raised, like the dashboard's range picker. */
 export function segmented(id, options, selected, onPick, t) {

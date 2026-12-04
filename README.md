@@ -4,7 +4,7 @@ Mods for the [Herdr](https://herdr.dev) desktop app.
 
 | Mod | What it does |
 |---|---|
-| [agent-cost](agent-cost/) | API-equivalent cost and subscription limits for Claude Code and Codex: a side panel, a compact sidebar pane and a 90-day dashboard. |
+| [agent-cost](agent-cost/) | API-equivalent cost and subscription limits for Claude Code and Codex: a compact pane and a 90-day dashboard. |
 
 ## Install
 
@@ -30,7 +30,7 @@ Each mod is a folder laid out the way Herdr shares mods: `mods/<name>/` is what 
 `preview.png` is its screenshot, and `test/` holds its tests (not copied).
 
 ```sh
-node --test agent-cost/test/*.test.ts
+node --test agent-cost/test/*.test.js
 ```
 
 ## License

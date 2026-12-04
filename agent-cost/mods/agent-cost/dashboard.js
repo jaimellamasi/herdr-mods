@@ -1,5 +1,5 @@
 // The full-window cost dashboard: totals, a daily chart, cost by token type and speed, and a
-// breakdown by model or day, for a chosen range. Opened from the side panel's header.
+// breakdown by model or day, for a chosen range. Opened from the compact pane's header.
 
 import { Background, PathBuilder, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";

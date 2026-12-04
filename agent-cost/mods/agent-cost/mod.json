@@ -1,1 +1,1 @@
-{ "place": "right", "size": 240, "title": "Cost", "overlay": { "kind": "dialog", "width": 0.85, "height": 0.88 } }
+{ "place": "right", "size": 260, "title": "Agent Cost", "overlay": { "kind": "dialog", "width": 0.85, "height": 0.88 } }

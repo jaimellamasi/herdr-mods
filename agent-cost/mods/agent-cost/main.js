@@ -1,14 +1,12 @@
 // Subscription limits and API-equivalent cost for each agent tool, from the Node helper in helper/.
 //
-// One mod, three views: the side panel; the compact sidebar pane (a layout block with
-// `"props": { "compact": true }`); and, opened as an overlay (a header click or `mod.open agent-cost`),
-// the dashboard.
+// One mod, two views: the compact pane, and the dashboard, opened as an overlay
+// (a header click or `mod.open agent-cost`).
 
 import { View } from "gpui-kit";
 import { checking, openOverlay, props, theme } from "herdr";
 import { renderCompact } from "./compact.js";
 import { renderDashboard } from "./dashboard.js";
-import { renderPanel } from "./panel.js";
 import { MOD, Runner } from "./runner.js";
 
 const REDRAW_MS = 60_000;
@@ -18,9 +16,7 @@ const OVERLAY = { width: 0.85, height: 0.88 };
 export default class AgentCost extends View {
   init(_props, cx) {
     this.dashboard = Boolean(props()?.overlay);
-    this.compact = !this.dashboard && Boolean(props()?.compact);
-    this.runner = new Runner(this.dashboard ? ["--history"] : []);
-    this.hovered = null;
+    this.runner = new Runner();
     this.range = "30d";
     this.breakdown = "model";
     this.hoverDay = null;
@@ -34,18 +30,8 @@ export default class AgentCost extends View {
     openOverlay({ mod: MOD, kind: "dialog", width: OVERLAY.width, height: OVERLAY.height });
   }
 
-  hover(id) {
-    return (on, cx) => {
-      if (on) this.hovered = id;
-      else if (this.hovered === id) this.hovered = null;
-      cx.notify();
-    };
-  }
-
   render(_cx) {
     const t = theme();
-    if (this.dashboard) return renderDashboard(this, t);
-    if (this.compact) return renderCompact(this, t);
-    return renderPanel(this, t);
+    return this.dashboard ? renderDashboard(this, t) : renderCompact(this, t);
   }
 }

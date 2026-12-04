@@ -1,7 +1,6 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { readJson, writeJson } from "./files.ts";
-import { DAY, type Speed, type Tokens } from "./types.ts";
+import { DAY, readJson, writeJson } from "./common.js";
 
 const LITELLM_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
 // Named for the fields kept: a new set of fields needs a fresh download, not yesterday's copy.
@@ -12,31 +11,14 @@ const KEEP_FIELD = /^(?:(?:input|output)_cost_per_token|cache_(?:read|creation)_
 // priceOf only looks up bare ids and these prefixes; the rest are resellers (bedrock/, azure/, ...).
 const KEEP_MODEL = /^(?:anthropic\/|openai\/)?[^/]+$/;
 // OpenAI prices each tier in its own fields; Anthropic gives Fast as a multiple of the standard price.
-const TIER_SUFFIX: Record<Speed, string> = { standard: "", fast: "_priority", ultrafast: "_ultrafast", flex: "_flex" };
+const TIER_SUFFIX = { standard: "", fast: "_priority", ultrafast: "_ultrafast", flex: "_flex" };
 
-type Entry = Record<string, number>;
-export type PriceTable = Record<string, Entry>;
-/** USD per token of each kind. */
-type Rates = Tokens;
 
-/** A request's cost split by token kind, plus what caching saved and what it would cost at standard speed. */
-export interface Cost {
-  input: number;
-  output: number;
-  cacheRead: number;
-  cacheWrite: number;
-  total: number;
-  /** Cache reads priced as fresh input, minus what they cost. */
-  saved: number;
-  /** The same tokens at the standard tier. */
-  standard: number;
-}
-
-function reduce(raw: Record<string, any>): PriceTable {
-  const out: PriceTable = {};
+function reduce(raw) {
+  const out = {};
   for (const [model, v] of Object.entries(raw)) {
     if (!KEEP_MODEL.test(model) || !v || typeof v !== "object") continue;
-    const entry: Entry = {};
+    const entry = {};
     for (const [k, n] of Object.entries(v)) if (KEEP_FIELD.test(k) && typeof n === "number") entry[k] = n;
     if (typeof v.provider_specific_entry?.fast === "number") entry.fast_multiplier = v.provider_specific_entry.fast;
     if (entry.input_cost_per_token !== undefined) out[model] = entry;
@@ -44,7 +26,7 @@ function reduce(raw: Record<string, any>): PriceTable {
   return out;
 }
 
-async function litellm(cacheDir: string): Promise<PriceTable> {
+async function litellm(cacheDir) {
   const file = join(cacheDir, CACHE_FILE);
   const age = await stat(file).then((s) => Date.now() - s.mtimeMs, () => Infinity);
   if (age < DAY) return readJson(file, {});
@@ -59,13 +41,13 @@ async function litellm(cacheDir: string): Promise<PriceTable> {
   }
 }
 
-export async function loadPrices(cacheDir: string, overridesPath: string): Promise<PriceTable> {
-  const { $comment, ...overrides } = await readJson<PriceTable & { $comment?: unknown }>(overridesPath, {});
+export async function loadPrices(cacheDir, overridesPath) {
+  const { $comment, ...overrides } = await readJson(overridesPath, {});
   return { ...(await litellm(cacheDir)), ...overrides };
 }
 
 /** Rates from the fields ending in `suffix`, each falling back to `fallback`, then to the bare field. */
-function rates(e: Entry, suffix = "", fallback?: Rates): Rates {
+function rates(e, suffix = "", fallback) {
   const input = e[`input_cost_per_token${suffix}`] ?? fallback?.input ?? e.input_cost_per_token;
   const write5m = e[`cache_creation_input_token_cost${suffix}`] ?? fallback?.cacheWrite5m ?? e.cache_creation_input_token_cost ?? input;
   return {
@@ -77,71 +59,57 @@ function rates(e: Entry, suffix = "", fallback?: Rates): Rates {
   };
 }
 
-const scale = (r: Rates, m: number): Rates => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v * m])) as Rates;
+const scale = (r, m) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v * m]));
 
-function entryOf(table: PriceTable, model: string): Entry | undefined {
+function entryOf(table, model) {
   return [model, model.replace(/-\d{8}$/, ""), `anthropic/${model}`, `openai/${model}`].map((c) => table[c]).find(Boolean);
 }
 
 /** The prompt size past which a model charges its long-context rates, if it has them. */
-function longThreshold(e: Entry): number | null {
+function longThreshold(e) {
   const tier = Object.keys(e).map((k) => /^input_cost_per_token_above_(\d+)k_tokens$/.exec(k)).find(Boolean);
   return tier ? Number(tier[1]) * 1000 : null;
 }
 
-const resolved = new WeakMap<PriceTable, Map<string, Rates | null>>();
-
-/** A bucket's rates: its model, at long-context rates for "|long", at its tier's rates for "|fast" etc. */
-function ratesOf(table: PriceTable, bucket: string): Rates | null {
-  let cache = resolved.get(table);
-  if (!cache) resolved.set(table, (cache = new Map()));
-  if (cache.has(bucket)) return cache.get(bucket)!;
-
+/** A bucket's USD per token of each kind: its model, at long-context rates for "|long", at its tier's rates for "|fast" etc. */
+export function ratesOf(table, bucket) {
   const { model, long, speed } = parseBucket(bucket);
   const e = entryOf(table, model);
-  let r: Rates | null = null;
-  if (e) {
-    const threshold = longThreshold(e);
-    const longSuffix = long && threshold ? `_above_${threshold / 1000}k_tokens` : "";
-    r = rates(e, longSuffix);
-    const tier = TIER_SUFFIX[speed];
-    if (tier && (e[`input_cost_per_token${longSuffix}${tier}`] ?? e[`input_cost_per_token${tier}`]) !== undefined) {
-      r = rates(e, `${longSuffix}${tier}`, scale(r, 1));
-    } else if (speed === "fast" && e.fast_multiplier) {
-      r = scale(r, e.fast_multiplier);
-    }
+  if (!e) return null;
+  const threshold = longThreshold(e);
+  const longSuffix = long && threshold ? `_above_${threshold / 1000}k_tokens` : "";
+  const standard = rates(e, longSuffix);
+  const tier = TIER_SUFFIX[speed];
+  if (tier && (e[`input_cost_per_token${longSuffix}${tier}`] ?? e[`input_cost_per_token${tier}`]) !== undefined) {
+    return rates(e, `${longSuffix}${tier}`, standard);
   }
-  cache.set(bucket, r);
-  return r;
+  if (speed === "fast" && e.fast_multiplier) return scale(standard, e.fast_multiplier);
+  return standard;
 }
 
-export function priceOf(table: PriceTable, model: string): Rates | null {
-  return ratesOf(table, model);
-}
-
-export function parseBucket(bucket: string): { model: string; long: boolean; speed: Speed } {
+export function parseBucket(bucket) {
   const [model, ...flags] = bucket.split("|");
-  const speed = (flags.find((f) => f !== "long") ?? "standard") as Speed;
+  const speed = flags.find((f) => f !== "long") ?? "standard";
   return { model, long: flags.includes("long"), speed };
 }
 
 /** The bucket a request's tokens are kept in: model, "|long" past its long-context threshold, "|<speed>" off the standard tier. */
-export function bucketOf(table: PriceTable, model: string, promptTokens: number, speed: Speed = "standard"): string {
+export function bucketOf(table, model, promptTokens, speed = "standard") {
   const e = entryOf(table, model);
   const threshold = e ? longThreshold(e) : null;
   return [model, threshold && promptTokens > threshold ? "long" : "", speed === "standard" ? "" : speed].filter(Boolean).join("|");
 }
 
-export function costOf(table: PriceTable, bucket: string, t: Tokens): number | null {
+export function costOf(table, bucket, t) {
   return costParts(table, bucket, t)?.total ?? null;
 }
 
-export function costParts(table: PriceTable, bucket: string, t: Tokens): Cost | null {
+export function costParts(table, bucket, t) {
   const r = ratesOf(table, bucket);
   if (!r) return null;
   const { model, long } = parseBucket(bucket);
-  const std = ratesOf(table, long ? `${model}|long` : model)!;
-  const sumAt = (x: Rates) => (Object.keys(t) as (keyof Tokens)[]).reduce((usd, k) => usd + t[k] * x[k], 0);
+  const std = ratesOf(table, long ? `${model}|long` : model);
+  const sumAt = (x) => Object.keys(t).reduce((usd, k) => usd + t[k] * x[k], 0);
   const c = {
     input: t.input * r.input,
     output: t.output * r.output,

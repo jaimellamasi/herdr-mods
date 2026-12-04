@@ -12,5 +12,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.18
-      - run: node --test agent-cost/test/*.test.ts
+          node-version: 22.15
+      - run: node --test agent-cost/test/*.test.js

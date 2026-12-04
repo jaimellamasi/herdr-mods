@@ -10,15 +10,14 @@ const MIN_GAP_MS = 1500;
 // The watches catch every change; this only covers one they miss.
 const BACKSTOP_MS = 5 * 60_000;
 const HELPER_TIMEOUT_MS = 60_000;
-const NODE_HINT = "needs Node 22.18 or newer on your PATH";
+const NODE_HINT = "needs Node 22.15 or newer on your PATH";
 
 const helperPath = (file) => `${appHome()}/mods/${MOD}/helper/${file}`;
 
 const lastLine = (r) => r.stderr.trim().split("\n").pop();
 
 export class Runner {
-  constructor(args) {
-    this.args = args;
+  constructor() {
     this.report = null;
     this.output = "";
     this.error = null;
@@ -65,7 +64,7 @@ export class Runner {
     cx.spawn(async (cx) => {
       let error = null;
       try {
-        const r = await exec("node", [helperPath("run.mjs"), ...this.args], { timeout: HELPER_TIMEOUT_MS });
+        const r = await exec("node", [helperPath("cli.js"), "--history"], { timeout: HELPER_TIMEOUT_MS });
         if (r.code !== 0) throw new Error(lastLine(r) || `helper exited ${r.code}`);
         if (r.stdout !== this.output) {
           this.output = r.stdout;
@@ -91,7 +90,7 @@ export class Runner {
   /** Wraps Claude Code's status line command so it also saves the limits Claude Code passes it. */
   shareClaudeLimits(cx) {
     cx.spawn(async (cx) => {
-      const r = await exec("node", [helperPath("src/install-statusline.ts")]).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
+      const r = await exec("node", [helperPath("install-statusline.js")]).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
       this.error = r.code === 0 ? null : `Couldn't change Claude's status line: ${lastLine(r) || NODE_HINT}`;
       cx.notify();
       this.refresh(cx);

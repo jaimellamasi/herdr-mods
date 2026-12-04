@@ -2,7 +2,8 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { dollars, leftLine, othersLabel, shortModel, splitMinor, sumUsd, totalOf, windowState } from "./format.js";
+import { dayKey, dollars, leftLine, othersLabel, shortModel, splitMinor, sumUsd, totalOf, windowState } from "./format.js";
+import { monthByModel } from "./summary.js";
 import { bar, dot, shareLimitsButton } from "./ui.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -43,7 +44,10 @@ function agent(view, tool, now, t) {
 export function renderCompact(view, t) {
   const now = Date.now();
   const { report, error } = view.runner;
-  const tools = [...(report?.tools ?? [])].sort((a, b) => sumUsd(b.month) - sumUsd(a.month));
+  const today = dayKey(new Date(now));
+  const tools = (report?.tools ?? [])
+    .map((tool) => ({ ...tool, month: monthByModel(report, tool.app, today) }))
+    .sort((a, b) => sumUsd(b.month) - sumUsd(a.month));
   const month = MONTHS[new Date(now).getMonth()].toUpperCase();
   return v_flex().size_full().text_color(t.foreground).border_t(1).border_color(t.border)
     .child(h_flex().id("compact-head").flex_none().items_baseline().justify_between().px(12).pt(8).pb(6).cursor_pointer()

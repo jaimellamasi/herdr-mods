@@ -2,16 +2,14 @@ import { open, readFile, stat } from "node:fs/promises";
 import { promisify } from "node:util";
 import { zstdDecompress } from "node:zlib";
 
-const CHUNK = 8 << 20;
 const unzstd = promisify(zstdDecompress);
 
-/** Complete lines in `data`, advancing `cursor.offset` past them. */
+/** Complete lines in `data`, advancing `cursor.offset` past them; a trailing partial line is left. */
 function takeLines(data, cursor, lines) {
   const end = data.lastIndexOf(0x0a);
-  if (end === -1) return data;
+  if (end === -1) return;
   for (const line of data.subarray(0, end).toString("utf8").split("\n")) if (line) lines.push(line);
   cursor.offset += end + 1;
-  return data.subarray(end + 1);
 }
 
 /**
@@ -42,15 +40,9 @@ export async function readNewLines(path, cursor) {
 
   const fh = await open(path, "r");
   try {
-    let pending = Buffer.alloc(0);
-    let pos = cursor.offset;
-    while (pos < st.size) {
-      const buf = Buffer.alloc(Math.min(CHUNK, st.size - pos));
-      const { bytesRead } = await fh.read(buf, 0, buf.length, pos);
-      if (!bytesRead) break;
-      pos += bytesRead;
-      pending = takeLines(Buffer.concat([pending, buf.subarray(0, bytesRead)]), cursor, lines);
-    }
+    const buf = Buffer.alloc(st.size - cursor.offset);
+    const { bytesRead } = await fh.read(buf, 0, buf.length, cursor.offset);
+    takeLines(buf.subarray(0, bytesRead), cursor, lines);
   } finally {
     await fh.close();
   }

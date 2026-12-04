@@ -1,15 +1,11 @@
 // Codex: requests from the running token totals in its session logs (and their .zst archives),
-// plan and limits from the newest rate_limits those logs reported.
+// limits from the newest rate_limits those logs reported.
 
 import { join } from "node:path";
 import { filesSince, limit, speedOf, WEEK_MS } from "./common.js";
 
-const PLAN_WORDS = { prolite: "Pro Lite", pro: "Pro", plus: "Plus", business: "Business", team: "Team", enterprise: "Enterprise", edu: "Edu", free: "Free" };
-const planName = (t) =>
-  typeof t === "string" ? t.replace(/^self_serve_/, "").split("_").map((w) => PLAN_WORDS[w] ?? w).join(" ") : null;
-
-const limitsOf = (rl, at) =>
-  [rl?.primary, rl?.secondary].flatMap((w) => limit(w?.used_percent, w?.resets_at * 1000, (w?.window_minutes ?? 0) * 60_000, at));
+const limitsOf = (rl) =>
+  [rl?.primary, rl?.secondary].flatMap((w) => limit(w?.used_percent, w?.resets_at * 1000, (w?.window_minutes ?? 0) * 60_000));
 
 export const codex = {
   app: "codex",
@@ -76,7 +72,6 @@ export const codex = {
 
   async subscription(_ctx, memos) {
     const newest = memos.map((m) => m.limits).filter(Boolean).sort((a, b) => b.at - a.at)[0];
-    if (!newest) return { plan: null, limits: [], note: "No Codex limits reported in the last week." };
-    return { plan: planName(newest.rl.plan_type), limits: limitsOf(newest.rl, newest.at) };
+    return { limits: newest ? limitsOf(newest.rl) : [] };
   },
 };

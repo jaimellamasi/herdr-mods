@@ -13,7 +13,6 @@ export function context() {
   const env = process.env;
   const home = homedir();
   return {
-    home,
     cacheDir: env.HERDR_COST_CACHE || join(home, "Library", "Caches", "herdr-cost"),
     claudeDir: env.CLAUDE_CONFIG_DIR || join(home, ".claude"),
     codexDir: env.CODEX_HOME || join(home, ".codex"),
@@ -27,7 +26,7 @@ export function speedOf(tier) {
   return "standard";
 }
 
-export const emptyTokens =() => ({ input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 });
+export const emptyTokens = () => ({ input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 });
 
 export function addTokens(into, tokens) {
   for (const k of Object.keys(into)) into[k] += tokens[k];
@@ -41,9 +40,9 @@ function windowLabel(windowMs) {
 }
 
 /** A limit window from a tool's raw numbers, or nothing when the tool didn't report a percentage. */
-export function limit(pct, resetsAt, windowMs, updatedAt) {
+export function limit(pct, resetsAt, windowMs) {
   if (typeof pct !== "number" || !windowMs) return [];
-  return [{ label: windowLabel(windowMs), usedPct: pct, resetsAt, windowMs, updatedAt }];
+  return [{ label: windowLabel(windowMs), usedPct: pct, resetsAt, windowMs }];
 }
 
 export const localDay = (ms) => new Date(ms).toLocaleDateString("en-CA");

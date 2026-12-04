@@ -64,7 +64,7 @@ export class Runner {
     cx.spawn(async (cx) => {
       let error = null;
       try {
-        const r = await exec("node", [helperPath("cli.js"), "--history"], { timeout: HELPER_TIMEOUT_MS });
+        const r = await exec("node", [helperPath("cli.js")], { timeout: HELPER_TIMEOUT_MS });
         if (r.code !== 0) throw new Error(lastLine(r) || `helper exited ${r.code}`);
         if (r.stdout !== this.output) {
           this.output = r.stdout;

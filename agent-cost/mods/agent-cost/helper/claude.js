@@ -1,34 +1,16 @@
-// Claude Code: requests from its session logs, plan from ~/.claude.json, limits from the
-// JSON its status line command is given (saved there by install-statusline.js).
+// Claude Code: requests from its session logs, limits from the JSON its status line command
+// is given (saved there by install-statusline.js).
 
-import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { filesSince, limit, readJson, SESSION_MS, speedOf, WEEK_MS } from "./common.js";
 
 /** Written by the status line command install-statusline.js sets up: the JSON Claude Code passes it. */
 export const STATUSLINE_FILE = "claude-statusline.json";
 
-const ORG = { claude_max: "Max", claude_pro: "Pro", claude_team: "Team", claude_enterprise: "Enterprise" };
-
-async function plan(ctx) {
-  const accountFile = process.env.CLAUDE_CONFIG_DIR ? join(ctx.claudeDir, ".claude.json") : join(ctx.home, ".claude.json");
-  const a = (await readJson(accountFile, {}))?.oauthAccount;
-  const org = ORG[a?.organizationType];
-  const multiple = /max_(\d+x)/.exec(a?.userRateLimitTier ?? "")?.[1];
-  const tier = multiple ? `Max ${multiple}` : undefined;
-  // "Max · Max 5x" says Max twice.
-  if (tier && (!org || tier.startsWith(org))) return tier;
-  return [org, tier].filter(Boolean).join(" · ") || null;
-}
-
-const seconds = (s) => s * 1000;
-
-function fromStatusLine(rl, at) {
-  return [
-    ...limit(rl?.five_hour?.used_percentage, seconds(rl?.five_hour?.resets_at), SESSION_MS, at),
-    ...limit(rl?.seven_day?.used_percentage, seconds(rl?.seven_day?.resets_at), WEEK_MS, at),
-  ];
-}
+const fromStatusLine = (rl) => [
+  ...limit(rl?.five_hour?.used_percentage, rl?.five_hour?.resets_at * 1000, SESSION_MS),
+  ...limit(rl?.seven_day?.used_percentage, rl?.seven_day?.resets_at * 1000, WEEK_MS),
+];
 
 export const claude = {
   app: "claude-code",
@@ -71,13 +53,10 @@ export const claude = {
     return events;
   },
 
+  // Until the status line saves its input there is no file, and the pane offers to set it up.
   async subscription(ctx) {
-    const planName = await plan(ctx);
-    const path = join(ctx.cacheDir, STATUSLINE_FILE);
-    const st = await stat(path).catch(() => null);
-    const limits = st ? fromStatusLine((await readJson(path, {}))?.rate_limits, st.mtimeMs) : [];
-    if (limits.length) return { plan: planName, limits };
-    if (st) return { plan: planName, limits: [], note: "Claude Code hasn't reported limits yet: they arrive after its next reply." };
-    return { plan: planName, limits: [], note: "Claude Code passes its limits only to its status line command.", needsStatusLine: true };
+    const saved = await readJson(join(ctx.cacheDir, STATUSLINE_FILE), null);
+    if (!saved) return { limits: [], needsStatusLine: true };
+    return { limits: fromStatusLine(saved.rate_limits) };
   },
 };

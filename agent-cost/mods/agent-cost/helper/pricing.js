@@ -13,7 +13,6 @@ const KEEP_MODEL = /^(?:anthropic\/|openai\/)?[^/]+$/;
 // OpenAI prices each tier in its own fields; Anthropic gives Fast as a multiple of the standard price.
 const TIER_SUFFIX = { standard: "", fast: "_priority", ultrafast: "_ultrafast", flex: "_flex" };
 
-
 function reduce(raw) {
   const out = {};
   for (const [model, v] of Object.entries(raw)) {
@@ -98,10 +97,6 @@ export function bucketOf(table, model, promptTokens, speed = "standard") {
   const e = entryOf(table, model);
   const threshold = e ? longThreshold(e) : null;
   return [model, threshold && promptTokens > threshold ? "long" : "", speed === "standard" ? "" : speed].filter(Boolean).join("|");
-}
-
-export function costOf(table, bucket, t) {
-  return costParts(table, bucket, t)?.total ?? null;
 }
 
 export function costParts(table, bucket, t) {

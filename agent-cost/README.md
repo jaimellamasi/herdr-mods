@@ -59,11 +59,11 @@ Your status line output doesn't change; the previous settings are kept in
   bytes appended to the logs since the last run, prices them and prints one JSON report. Try it:
   `node mods/agent-cost/helper/cli.js --pretty`.
   - Claude (`claude.js`): `~/.claude/projects/*/*.jsonl` and `*/subagents/*.jsonl`. Repeated lines
-    of one reply are counted once (`message.id` + `requestId`). Plan from `~/.claude.json`.
+    of one reply are counted once (`message.id` + `requestId`).
   - Codex (`codex.js`): `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`, and the `.jsonl.zst`
     archives Codex makes of finished ones (continuing from the plain log's offset). Usage is the
     delta of `total_token_usage` between `token_count` events, priced at the model of the current
-    turn. Plan and limits from the newest `rate_limits` on those same lines.
+    turn. Limits from the newest `rate_limits` on those same lines.
   - Read positions and per-day token totals: `~/Library/Caches/herdr-cost/state.json`. Deleting it
     rebuilds it from whatever logs are still on disk.
 - Prices (`pricing.js`): [LiteLLM's price list](https://github.com/BerriAI/litellm), downloaded at

@@ -1,4 +1,4 @@
-// What the dashboard shows for a date range, from the helper's --history rows.
+// What the views show, from the helper's history rows: this month per model, and a date range's totals.
 
 import { dayKey, daysBetween, parseDay } from "./format.js";
 
@@ -16,6 +16,18 @@ export function rangeStart(range, today) {
   if (range === "month") d.setDate(1);
   else d.setDate(d.getDate() - (parseInt(range, 10) - 1));
   return dayKey(d);
+}
+
+/** This month's cost per model for one tool; `usd` is null for a model with no known price. */
+export function monthByModel(report, app, today) {
+  const start = rangeStart("month", today);
+  const byModel = new Map();
+  for (const r of report.history.rows) {
+    if (r.app !== app || r.day < start) continue;
+    const sum = byModel.has(r.model) ? byModel.get(r.model) : 0;
+    byModel.set(r.model, r.cost && sum !== null ? sum + r.cost.total : null);
+  }
+  return [...byModel].map(([model, usd]) => ({ model, usd }));
 }
 
 const processed = (t) => t.input + t.output + t.cacheRead + t.cacheWrite5m + t.cacheWrite1h;

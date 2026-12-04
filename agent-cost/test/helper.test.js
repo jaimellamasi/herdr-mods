@@ -10,9 +10,10 @@ import { brief, dollars, leftLine, othersLabel, splitMinor, totalOf, windowState
 import { claude } from "../mods/agent-cost/helper/claude.js";
 import { codex } from "../mods/agent-cost/helper/codex.js";
 import { addTokens, emptyTokens } from "../mods/agent-cost/helper/common.js";
-import { bucketOf, costOf, costParts, ratesOf } from "../mods/agent-cost/helper/pricing.js";
+import { bucketOf, costParts, ratesOf } from "../mods/agent-cost/helper/pricing.js";
 import { readNewLines } from "../mods/agent-cost/helper/reader.js";
 
+const costOf = (table, bucket, tokens) => costParts(table, bucket, tokens)?.total ?? null;
 const CLI = new URL("../mods/agent-cost/helper/cli.js", import.meta.url).pathname;
 
 const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url);
@@ -55,11 +56,10 @@ test("codex: a counter that restarts is not counted as negative", () => {
   assert.equal(codex.parse([row(300)], memo)[0].tokens.input, 300);
 });
 
-test("codex: plan and limits come from the newest rate_limits its logs reported", async () => {
+test("codex: limits come from the newest rate_limits its logs reported", async () => {
   const memo = {};
   codex.parse(await lines("codex.jsonl"), memo);
   const sub = await codex.subscription(await context(), [{}, memo]);
-  assert.equal(sub.plan, "Business Pro Lite");
   assert.deepEqual(sub.limits.map((l) => [l.label, l.usedPct, l.windowMs]), [["Weekly", 12, 7 * 86400000], ["Session", 40, 5 * 3600000]]);
   assert.equal(sub.limits[0].resetsAt, 1795631071000);
 });
@@ -73,22 +73,14 @@ test("codex: lists the last week of rollouts", async () => {
   assert.deepEqual(await codex.logFiles(Date.now(), ctx), [join(dir, "rollout-x.jsonl")]);
 });
 
-test("claude: limits come from the saved status line input, plan from the account", async () => {
+test("claude: limits come from the saved status line input, and a button until there is one", async () => {
   const ctx = await context();
-  await writeFile(join(ctx.home, ".claude.json"), JSON.stringify({ oauthAccount: { organizationType: "claude_team", userRateLimitTier: "default_claude_max_5x" } }));
   assert.equal((await claude.subscription(ctx, [])).needsStatusLine, true);
 
   await mkdir(ctx.cacheDir, { recursive: true });
   await writeFile(join(ctx.cacheDir, "claude-statusline.json"), JSON.stringify({ rate_limits: { five_hour: { used_percentage: 33, resets_at: 1795100000 }, seven_day: { used_percentage: 12, resets_at: 1795600000 } } }));
   const sub = await claude.subscription(ctx, []);
-  assert.equal(sub.plan, "Team · Max 5x");
   assert.deepEqual(sub.limits.map((l) => [l.label, l.usedPct, l.resetsAt]), [["Session", 33, 1795100000000], ["Weekly", 12, 1795600000000]]);
-});
-
-test("claude: a Max plan isn't named twice", async () => {
-  const ctx = await context();
-  await writeFile(join(ctx.home, ".claude.json"), JSON.stringify({ oauthAccount: { organizationType: "claude_max", userRateLimitTier: "default_claude_max_20x" } }));
-  assert.equal((await claude.subscription(ctx, [])).plan, "Max 20x");
 });
 
 test("reader: leaves a half-written line for the next read, and restarts a truncated file", async () => {
@@ -242,7 +234,7 @@ test("speed: Claude reads it from usage, Codex from its thread settings", () => 
 });
 
 test("dashboard summary: range, per-tool totals and sessions, type and speed splits, unpriced models", async () => {
-  const { summarize, rangeStart } = await import("../mods/agent-cost/summary.js");
+  const { monthByModel, summarize, rangeStart } = await import("../mods/agent-cost/summary.js");
   const t = (n) => ({ input: n, output: n, cacheRead: n, cacheWrite5m: 0, cacheWrite1h: 0 });
   const cost = (total, standard = total) => ({ input: total / 2, output: total / 2, cacheRead: 0, cacheWrite: 0, total, saved: 1, standard });
   const report = {
@@ -265,4 +257,6 @@ test("dashboard summary: range, per-tool totals and sessions, type and speed spl
   assert.deepEqual([s.totals.usd, s.totals.premium, s.totals.saved, s.totals.priced], [10, 3, 2, false]);
   assert.deepEqual([s.bySpeed.standard, s.bySpeed.fast], [4, 6]);
   assert.deepEqual(s.models.map((m) => [m.model, m.priced]), [["m1", true], ["m2", false]]);
+  assert.deepEqual(monthByModel(report, "a", "2026-11-27"), [{ model: "m1", usd: 10 }]);
+  assert.deepEqual(monthByModel(report, "b", "2026-11-27"), [{ model: "m2", usd: null }]);
 });

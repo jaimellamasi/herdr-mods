@@ -31,8 +31,8 @@ Colors: Claude `#e3a68c`, Codex `#7fa7e6` (from the helper); bar tracks are the 
   backstop; countdowns redraw every minute.
 - A limit turns amber with "out in 2h" when the pace since the window started would empty it
   before the reset. Under 5% left it turns red. A window whose reset time has passed shows 100%.
-- Until Claude Code's status line is set up to share its limits, Claude's row shows "Claude Code
-  passes its limits only to its status line command." and a **Show Claude's limits** button.
+- Until Claude Code's status line is set up to share its limits, Claude's row shows a **Show
+  Claude's limits** button (Claude Code passes its limits only to its status line command).
   Clicking it wraps the status line command (once, with a backup); the limits appear after Claude
   Code's next reply.
 - No hover-only information. Clicking the compact pane's header opens the dashboard; so does
@@ -53,8 +53,9 @@ Colors: Claude `#e3a68c`, Codex `#7fa7e6` (from the helper); bar tracks are the 
   (including Codex's `.jsonl.zst` archives) from where the last run stopped; `pricing.js` prices
   tokens with LiteLLM's price list (downloaded at most daily, overridden by `prices.json` in the
   mod folder); `cli.js` keeps daily totals in `~/Library/Caches/herdr-cost/state.json` and prints
-  one JSON report: per tool its plan, limits, cost by model today and this month, the folders to
-  watch, and 90 days of daily rows for the dashboard.
+  one JSON report: per tool its limits, the folders to watch, and 90 days of daily rows by tool,
+  model and speed with their cost. The compact pane takes this month's cost per model from those
+  rows too.
 - Claude's limits come from the JSON Claude Code passes its status line command; the wrapped command
   also saves it to `~/Library/Caches/herdr-cost/claude-statusline.json`. Codex's come from
   `rate_limits` in its logs.
@@ -64,9 +65,8 @@ Colors: Claude `#e3a68c`, Codex `#7fa7e6` (from the helper); bar tracks are the 
 
 ## Watch out
 
-- The mod runs a program (`node`) and reads files outside its folder: the agent logs and
-  `~/.claude.json` (for the plan). The button writes `~/.claude/settings.json` (backup in
-  `settings.json.herdr-cost.bak`). The helper downloads LiteLLM's public price list from GitHub.
+- The mod runs a program (`node`) and reads files outside its folder: the agent logs. The button
+  writes `~/.claude/settings.json` (backup in `settings.json.herdr-cost.bak`). The helper downloads LiteLLM's public price list from GitHub.
 - The folder name `agent-cost` is in `runner.js` (`MOD`): rename it there too if the folder is
   renamed.
 - Every copy (the pane and an open dashboard) runs the helper on its own. Runs need no lock: each

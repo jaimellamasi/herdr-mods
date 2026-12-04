@@ -1,6 +1,6 @@
-// Prints, per agent tool, its plan, the subscription limits it last reported, and the
-// API-equivalent cost by model for today and this month, from every log on this computer,
-// plus every day of the last HISTORY_DAYS by tool, model and speed. --pretty indents it.
+// Prints, per agent tool, the subscription limits it last reported, and every day of the last
+// HISTORY_DAYS by tool, model and speed with its API-equivalent cost, from every log on this
+// computer. --pretty indents it.
 //
 // Each run reads the state, adds what the logs gained since, and writes the state back in one
 // rename, so runs that overlap (two views refreshing at once) can't count a request twice.
@@ -10,14 +10,14 @@
 //   logFiles(since, ctx): the log paths to read;
 //   parse(lines, memo): the requests in newly appended lines, as { at, model, tokens, promptTokens, speed };
 //     `memo` is kept per log between runs;
-//   subscription(ctx, memos): { plan, limits, note?, needsStatusLine? }.
+//   subscription(ctx, memos): { limits, needsStatusLine? }.
 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { claude } from "./claude.js";
 import { codex } from "./codex.js";
 import { addTokens, context, DAY, emptyTokens, errorText, localDay, readJson, WEEK_MS, writeJson } from "./common.js";
-import { bucketOf, costOf, costParts, loadPrices, parseBucket } from "./pricing.js";
+import { bucketOf, costParts, loadPrices, parseBucket } from "./pricing.js";
 import { readNewLines } from "./reader.js";
 
 const ADAPTERS = [codex, claude];
@@ -55,20 +55,6 @@ async function readLogs(adapter, ctx, state, prices, now, since) {
   }));
 }
 
-/** Cost per model, most expensive first; `usd` is null for a model with no known price. */
-function costByModel(buckets, prices) {
-  const byModel = new Map();
-  for (const b of buckets) {
-    for (const [bucket, tokens] of Object.entries(b)) {
-      const { model } = parseBucket(bucket);
-      const usd = costOf(prices, bucket, tokens);
-      const sum = byModel.has(model) ? byModel.get(model) : 0;
-      byModel.set(model, usd === null || sum === null ? null : sum + usd);
-    }
-  }
-  return [...byModel].map(([model, usd]) => ({ model, usd })).sort((a, b) => (b.usd ?? -1) - (a.usd ?? -1));
-}
-
 const round = (n) => Math.round(n * 1e6) / 1e6;
 
 /**
@@ -98,14 +84,11 @@ function history(state, prices) {
     const c = costParts(prices, bucket, tokens);
     return { day, app, model, speed, tokens, cost: c && Object.fromEntries(Object.entries(c).map(([k, v]) => [k, round(v)])) };
   });
-  return { days: HISTORY_DAYS, rows, sessions };
+  return { rows, sessions };
 }
 
 async function main() {
   const now = Date.now();
-  const today = localDay(now);
-  const monthStart = new Date(new Date(now).setDate(1)).setHours(0, 0, 0, 0);
-  const monthFirstDay = localDay(monthStart);
   const since = new Date(now - (HISTORY_DAYS - 1) * DAY).setHours(0, 0, 0, 0);
   const ctx = context();
   const statePath = join(ctx.cacheDir, "state.json");
@@ -115,16 +98,9 @@ async function main() {
     const { app, label, program, color } = adapter;
     try {
       const read = await readLogs(adapter, ctx, state, prices, now, since);
-      const sub = await adapter.subscription(ctx, read.map((f) => f.memo));
-      // Every log of this tool counted this month, including ones it has since deleted.
-      const logs = Object.values(state.files).filter((f) => f.app === app);
-      return {
-        app, label, program, color, ...sub,
-        today: costByModel(logs.map((f) => f.days[today] ?? {}), prices),
-        month: costByModel(logs.flatMap((f) => Object.entries(f.days).filter(([d]) => d >= monthFirstDay).map(([, b]) => b)), prices),
-      };
+      return { app, label, program, color, ...(await adapter.subscription(ctx, read.map((f) => f.memo))) };
     } catch (e) {
-      return { app, label, program, color, plan: null, limits: [], today: [], month: [], error: errorText(e) };
+      return { app, label, program, color, limits: [], error: errorText(e) };
     }
   }));
 

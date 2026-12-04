@@ -1,12 +1,20 @@
-// Runs the herdr-cost helper whenever an agent's logs change, and keeps its last report.
+// Runs the helper (helper/ in this mod's folder) whenever an agent's logs change, and keeps its last report.
 
-import { appHome, exec, knownAgents, readTextFile, watchFolder } from "herdr";
+import { appHome, exec, knownAgents, watchFolder } from "herdr";
+
+/** This mod's folder name: rename it here too if the folder is renamed. */
+export const MOD = "agent-cost";
 
 const DEBOUNCE_MS = 300;
 const MIN_GAP_MS = 1500;
 // The watches catch every change; this only covers one they miss.
 const BACKSTOP_MS = 5 * 60_000;
 const HELPER_TIMEOUT_MS = 60_000;
+const NODE_HINT = "needs Node 22.18 or newer on your PATH";
+
+const helperPath = (file) => `${appHome()}/mods/${MOD}/helper/${file}`;
+
+const lastLine = (r) => r.stderr.trim().split("\n").pop();
 
 export class Runner {
   constructor(args) {
@@ -15,7 +23,6 @@ export class Runner {
     this.output = "";
     this.error = null;
     this.programs = new Map();
-    this.config = null;
     this.watching = false;
     this.running = false;
     this.pending = false;
@@ -24,17 +31,8 @@ export class Runner {
 
   start(cx) {
     cx.spawn(async (cx) => {
-      const [config, programs] = await Promise.all([
-        readTextFile(`${appHome()}/mods/cost/config.json`).catch(() => null),
-        knownAgents().catch(() => []),
-      ]);
+      const programs = await knownAgents().catch(() => []);
       this.programs = new Map(programs.map((p) => [p.key, p]));
-      try { this.config = JSON.parse(config ?? ""); } catch { this.config = null; }
-      if (!this.config?.helper) {
-        this.error = "Missing config.json: run install.sh cost from the herdr-mods repo.";
-        cx.notify();
-        return;
-      }
       this.refresh(cx);
     });
     cx.timer.every(BACKSTOP_MS, (cx) => this.refresh(cx));
@@ -61,15 +59,14 @@ export class Runner {
   }
 
   refresh(cx) {
-    if (!this.config?.helper) return;
     if (this.running) return this.schedule(cx);
     this.running = true;
     this.lastRun = Date.now();
     cx.spawn(async (cx) => {
       let error = null;
       try {
-        const r = await exec(this.config.node, [this.config.helper, ...this.args], { timeout: HELPER_TIMEOUT_MS });
-        if (r.code !== 0) throw new Error(r.stderr.trim().split("\n").pop() || `helper exited ${r.code}`);
+        const r = await exec("node", [helperPath("run.mjs"), ...this.args], { timeout: HELPER_TIMEOUT_MS });
+        if (r.code !== 0) throw new Error(lastLine(r) || `helper exited ${r.code}`);
         if (r.stdout !== this.output) {
           this.output = r.stdout;
           this.report = JSON.parse(r.stdout);
@@ -80,7 +77,7 @@ export class Runner {
           for (const w of this.report.watch) this.watch(w.dir, w.suffix, cx);
         }
       } catch (e) {
-        error = `${e?.message ?? e} (node: ${this.config.node}; re-run install.sh if it moved)`;
+        error = `${e?.message ?? e} (the helper ${NODE_HINT})`;
       } finally {
         this.running = false;
         if (error !== this.error) {
@@ -88,6 +85,16 @@ export class Runner {
           cx.notify();
         }
       }
+    });
+  }
+
+  /** Wraps Claude Code's status line command so it also saves the limits Claude Code passes it. */
+  shareClaudeLimits(cx) {
+    cx.spawn(async (cx) => {
+      const r = await exec("node", [helperPath("src/install-statusline.ts")]).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
+      this.error = r.code === 0 ? null : `Couldn't change Claude's status line: ${lastLine(r) || NODE_HINT}`;
+      cx.notify();
+      this.refresh(cx);
     });
   }
 }

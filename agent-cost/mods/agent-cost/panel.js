@@ -3,7 +3,7 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { clock, othersLabel, shortModel, span, splitMinor, sumUsd, totalOf, usd, windowState } from "./format.js";
-import { bar, dot, programIcon } from "./ui.js";
+import { bar, dot, programIcon, shareLimitsButton } from "./ui.js";
 
 const LOW_LEFT = 5;
 
@@ -55,6 +55,7 @@ function agentCard(view, tool, now, t) {
       .child(div().truncate().text_size(10).text_color(t.dim).child(tool.plan ?? "")))
     .children(tool.limits.map((l) => limitWindow(tool, l, now, t, hovered)))
     .when(Boolean(tool.note), (el) => el.child(div().text_size(10).text_color(t.dim).child(tool.note)))
+    .when(Boolean(tool.needsStatusLine), (el) => el.child(shareLimitsButton(view, t)))
     .when(Boolean(tool.error), (el) => el.child(div().text_size(10).text_color(t.ansi1).child(tool.error)))
     .child(div().flex_1())
     .child(v_flex().gap(3).pt(8).border_t(1).border_color(t.border)

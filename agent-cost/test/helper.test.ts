@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
 import { test } from "node:test";
-import { brief, clock, dollars, leftLine, othersLabel, splitMinor, totalOf, usd, windowState } from "../../mod/format.js";
-import { claude } from "../src/adapters/claude.ts";
-import { codex } from "../src/adapters/codex.ts";
-import { bucketOf, costOf, costParts, priceOf, type PriceTable } from "../src/pricing.ts";
-import { readNewLines } from "../src/reader.ts";
-import { lock } from "../src/state.ts";
-import { addTokens, emptyTokens, type Context, type UsageEvent } from "../src/types.ts";
+import { brief, clock, dollars, leftLine, othersLabel, splitMinor, totalOf, usd, windowState } from "../mods/agent-cost/format.js";
+import { claude } from "../mods/agent-cost/helper/src/adapters/claude.ts";
+import { codex } from "../mods/agent-cost/helper/src/adapters/codex.ts";
+import { bucketOf, costOf, costParts, priceOf, type PriceTable } from "../mods/agent-cost/helper/src/pricing.ts";
+import { readNewLines } from "../mods/agent-cost/helper/src/reader.ts";
+import { lock } from "../mods/agent-cost/helper/src/state.ts";
+import { addTokens, emptyTokens, type Context, type UsageEvent } from "../mods/agent-cost/helper/src/types.ts";
 
 const fixture = (name: string) => new URL(`./fixtures/${name}`, import.meta.url);
 const lines = async (name: string) => (await readFile(fixture(name), "utf8")).split("\n").filter(Boolean);
@@ -73,7 +73,7 @@ test("codex: lists the last week of rollouts", async () => {
 test("claude: limits come from the saved status line input, plan from the account", async () => {
   const ctx = await context();
   await writeFile(join(ctx.home, ".claude.json"), JSON.stringify({ oauthAccount: { organizationType: "claude_team", userRateLimitTier: "default_claude_max_5x" } }));
-  assert.match((await claude.subscription(ctx, [])).note ?? "", /install\.sh/);
+  assert.equal((await claude.subscription(ctx, [])).needsStatusLine, true);
 
   await mkdir(ctx.cacheDir, { recursive: true });
   await writeFile(join(ctx.cacheDir, "claude-statusline.json"), JSON.stringify({ rate_limits: { five_hour: { used_percentage: 33, resets_at: 1795100000 }, seven_day: { used_percentage: 12, resets_at: 1795600000 } } }));
@@ -246,7 +246,7 @@ test("speed: Claude reads it from usage, Codex from its thread settings", () => 
 });
 
 test("dashboard summary: range, per-tool totals and sessions, type and speed splits, unpriced models", async () => {
-  const { summarize, rangeStart } = await import("../../mod/summary.js");
+  const { summarize, rangeStart } = await import("../mods/agent-cost/summary.js");
   const t = (n: number) => ({ input: n, output: n, cacheRead: n, cacheWrite5m: 0, cacheWrite1h: 0 });
   const cost = (total: number, standard = total) => ({ input: total / 2, output: total / 2, cacheRead: 0, cacheWrite: 0, total, saved: 1, standard });
   const report = {

@@ -1,8 +1,7 @@
-// Subscription limits and API-equivalent cost for each agent tool.
-// The numbers come from the herdr-cost helper (cost/helper/ in the herdr-mods repo).
+// Subscription limits and API-equivalent cost for each agent tool, from the Node helper in helper/.
 //
 // One mod, three views: the side panel; the compact sidebar pane (a layout block with
-// `"props": { "compact": true }`); and, opened as an overlay (a header click or `mod.open cost`),
+// `"props": { "compact": true }`); and, opened as an overlay (a header click or `mod.open agent-cost`),
 // the dashboard.
 
 import { View } from "gpui-kit";
@@ -10,13 +9,13 @@ import { checking, openOverlay, props, theme } from "herdr";
 import { renderCompact } from "./compact.js";
 import { renderDashboard } from "./dashboard.js";
 import { renderPanel } from "./panel.js";
-import { Runner } from "./runner.js";
+import { MOD, Runner } from "./runner.js";
 
 const REDRAW_MS = 60_000;
-// Matches mod.json's overlay, which `mod.open cost` uses.
+// Matches mod.json's overlay, which `mod.open agent-cost` uses.
 const OVERLAY = { width: 0.85, height: 0.88 };
 
-export default class Cost extends View {
+export default class AgentCost extends View {
   init(_props, cx) {
     this.dashboard = Boolean(props()?.overlay);
     this.compact = !this.dashboard && Boolean(props()?.compact);
@@ -32,7 +31,7 @@ export default class Cost extends View {
   }
 
   openDashboard() {
-    openOverlay({ mod: "cost", kind: "dialog", width: OVERLAY.width, height: OVERLAY.height });
+    openOverlay({ mod: MOD, kind: "dialog", width: OVERLAY.width, height: OVERLAY.height });
   }
 
   hover(id) {

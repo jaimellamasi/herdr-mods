@@ -3,7 +3,7 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { dollars, leftLine, othersLabel, shortModel, splitMinor, sumUsd, totalOf, windowState } from "./format.js";
-import { bar, dot } from "./ui.js";
+import { bar, dot, shareLimitsButton } from "./ui.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LOW_LEFT = 5;
@@ -26,7 +26,7 @@ function modelRow(name, cost, dim, t) {
     .child(div().flex_none().text_size(10.5).text_color(dim ? t.dim : t.foreground).child(cost));
 }
 
-function agent(tool, now, t) {
+function agent(view, tool, now, t) {
   const { major, minor } = splitMinor(tool.month);
   return v_flex().gap(4)
     .child(h_flex().items_center().gap(6)
@@ -34,6 +34,7 @@ function agent(tool, now, t) {
       .child(div().flex_1().text_size(11.5).font_semibold().child(tool.label))
       .child(div().text_size(11.5).font_semibold().child(totalOf(tool.month, dollars))))
     .children(tool.limits.map((l) => limit(tool, l, now, t)))
+    .when(Boolean(tool.needsStatusLine), (el) => el.child(div().pl(12).child(shareLimitsButton(view, t))))
     .when(Boolean(tool.error), (el) => el.child(div().pl(12).text_size(10).text_color(t.ansi1).child(tool.error)))
     .children(major.map((m) => modelRow(shortModel(m.model), dollars(m.usd), false, t)))
     .when(minor.length > 0, (el) => el.child(modelRow(othersLabel(minor), totalOf(minor, dollars), true, t)));
@@ -53,6 +54,6 @@ export function renderCompact(view, t) {
         .child(div().text_size(10).text_color(t.dim).child("↗"))))
     .child(v_flex().id("compact-list").flex_1().min_h(0).px(12).pb(10).gap(10).overflow_y_scrollbar()
       .when(!report && !error, (el) => el.child(div().text_size(11).text_color(t.dim).child("Loading…")))
-      .children(tools.map((tool) => agent(tool, now, t)))
+      .children(tools.map((tool) => agent(view, tool, now, t)))
       .when(Boolean(error), (el) => el.child(div().text_size(10).text_color(t.ansi1).child(error))));
 }

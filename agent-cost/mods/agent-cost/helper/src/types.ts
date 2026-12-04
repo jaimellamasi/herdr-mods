@@ -42,6 +42,8 @@ export interface Subscription {
   limits: Limit[];
   /** Why limits are missing or old, for the panel to show. */
   note?: string;
+  /** Limits need Claude Code's status line wrapped: the panel offers a button for it. */
+  needsStatusLine?: boolean;
 }
 
 export interface Context {

@@ -36,6 +36,6 @@ export async function loadContext(): Promise<Context> {
     cacheDir: env.HERDR_COST_CACHE || join(home, "Library", "Caches", "herdr-cost"),
     claudeDir: env.CLAUDE_CONFIG_DIR || join(home, ".claude"),
     codexDir: env.CODEX_HOME || join(home, ".codex"),
-    settings: await readJson(join(appHome, "cost.json"), {}),
+    settings: await readJson(join(appHome, "agent-cost.json"), {}),
   };
 }

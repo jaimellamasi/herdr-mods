@@ -1,4 +1,6 @@
-# Cost
+# Agent Cost
+
+![Agent Cost](preview.png)
 
 What your coding agents would cost at API prices, and how much of your subscription limits is
 left, for Claude Code and Codex in the [Herdr](https://herdr.dev) desktop app. Cost comes from
@@ -22,11 +24,11 @@ A narrow right-hand panel:
 **Compact pane**: the same mod as a small block, for a layout's sidebar. It shows this month's
 cost per agent and per model in whole dollars, and each limit on its own line, like
 "Session 78% left · resets 9m" (amber "out in 2h" when the pace runs it out first). Add it to a layout as a block with
-`"content": { "mod": "cost", "props": { "compact": true } }`. To put it at the bottom of the
+`"content": { "mod": "agent-cost", "props": { "compact": true } }`. To put it at the bottom of the
 default layout's sidebar, duplicate the default (`herdr-app do layout.clone '{"name":"main","as":"main-cost"}'`)
 and add the block to the `sidebar` column, just before `sidebar-footer`, with `"size": { "px": 290 }`.
 
-**Dashboard**: click the panel's header ("Details ↗"), or run `mod.open cost` from the command
+**Dashboard**: click the panel's header ("Details ↗"), or run `mod.open agent-cost` from the command
 palette, for a full-window view of the last 7, 30 or 90 days or this month: the total and each
 tool's cost, sessions and tokens; a daily cost chart per tool (hover a day); processed, cached
 and uncached input, output and what caching saved; cost by token type and by speed (standard,
@@ -40,21 +42,31 @@ price (add one to `prices.json`).
 
 ### Install
 
-```sh
-../install.sh cost
+Paste this to your coding agent (it reads the files first and tells you what the mod touches):
+
+```
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: herdr.dev/mods/jaimellamasi/agent-cost
 ```
 
-Needs Node 22.18+ (runs the TypeScript helper directly) and Herdr's `herdr-app` CLI.
-Run it from this folder (or `./install.sh cost` from the repo root); re-run after changing
-anything under `mod/`. Helper changes take effect on the next refresh.
+Or copy it yourself:
 
-`setup.sh`, which the install runs, also makes Claude Code's status line command save the JSON Claude Code gives it
-(that's where Claude's limits come from) to `~/Library/Caches/herdr-cost/claude-statusline.json`.
+```sh
+git clone https://github.com/jaimellamasi/herdr-mods.git
+cp -R herdr-mods/agent-cost/mods/agent-cost ~/.config/herdr-app/mods/
+```
+
+Needs Node 22.18+ on your PATH (it runs the TypeScript helper directly). There is nothing else to
+set up: Herdr docks the side panel on the right the first time it sees the folder. To update, copy
+the folder again.
+
+**Claude's limits**: Claude Code passes them only to its status line command, so until that is set
+up, Claude's card shows a **Show Claude's limits** button. Clicking it makes your status line
+command also save the JSON Claude Code gives it to `~/Library/Caches/herdr-cost/claude-statusline.json`.
 Your status line output doesn't change; the previous settings are kept in
 `~/.claude/settings.json.herdr-cost.bak`.
 
 **Per-model Claude limits** (e.g. "Weekly · Fable") are only available from Anthropic's
-undocumented `oauth/usage` endpoint. To opt in, create `~/.config/herdr-app/cost.json`:
+undocumented `oauth/usage` endpoint. To opt in, create `~/.config/herdr-app/agent-cost.json`:
 
 ```json
 { "claudeUsageApi": true }
@@ -66,12 +78,12 @@ back to the status line numbers.
 
 ### How it works
 
-- `mod/`: the Herdr mod. It runs the helper, then watches the folders the helper names
+- `mods/agent-cost/`: the Herdr mod, helper included. It runs the helper, then watches the folders the helper names
   (each tool's logs and the saved status line file) and runs it again ~300 ms after a change
   (at most every 1.5 s), with a 5-minute backstop.
 - `helper/run.mjs` → `helper/src/cli.ts`: reads only the bytes appended to the logs since the last
   run, prices this month's requests and prints JSON with each tool's plan, limits, cost by model
-  for today and the month, and the folders to watch. Try it: `node helper/run.mjs --pretty`.
+  for today and the month, and the folders to watch. Try it: `node mods/agent-cost/helper/run.mjs --pretty`.
   - Claude: `~/.claude/projects/*/*.jsonl` and `*/subagents/*.jsonl`. Repeated lines of one reply are
     counted once (`message.id` + `requestId`). Plan from `~/.claude.json`.
   - Codex: `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`, and the `.jsonl.zst` archives Codex
@@ -82,19 +94,19 @@ back to the status line numbers.
     Keeping the totals there means the month survives Claude Code deleting transcripts (after 30
     days by default). Deleting the file rebuilds it from whatever logs are still on disk.
 - Prices: [LiteLLM's price list](https://github.com/BerriAI/litellm), downloaded at most daily,
-  overridden by `prices.json`. Cache reads, 5-minute vs 1-hour cache writes and long-context
+  overridden by `mods/agent-cost/prices.json`. Cache reads, 5-minute vs 1-hour cache writes and long-context
   tiers are priced separately. A model with no price shows `$ —` instead of a guess.
 
 ### Adding another agent
 
-Write an adapter in `helper/src/adapters/` implementing `Adapter` from `helper/src/types.ts`
-(its Herdr `program` key gives the icon), add it to `ADAPTERS` in `cli.ts`, and add a
-fixture-based test in `helper/test/`. The panel needs no change.
+Write an adapter in `mods/agent-cost/helper/src/adapters/` implementing `Adapter` from
+`helper/src/types.ts` (its Herdr `program` key gives the icon), add it to `ADAPTERS` in `cli.ts`, and
+add a fixture-based test in `test/`. The panel needs no change.
 
 ### Tests
 
 ```sh
-node --test helper/test/
+node --test test/
 ```
 
 ### Not covered yet

@@ -11,7 +11,7 @@ const API_URL = "https://api.anthropic.com/api/oauth/usage";
 const API_EVERY_MS = 3 * 60_000;
 const API_RETRY_MS = 10 * 60_000;
 
-/** Written by the status line command install.sh sets up: the JSON Claude Code passes it. */
+/** Written by the status line command install-statusline.ts sets up: the JSON Claude Code passes it. */
 export const STATUSLINE_FILE = "claude-statusline.json";
 
 const ORG: Record<string, string> = { claude_max: "Max", claude_pro: "Pro", claude_team: "Team", claude_enterprise: "Enterprise" };
@@ -135,10 +135,7 @@ export const claude: Adapter = {
     const st = await stat(path).catch(() => null);
     const limits = st ? fromStatusLine((await readJson<any>(path, {}))?.rate_limits, st.mtimeMs) : [];
     if (limits.length) return { plan: planName, limits };
-    return {
-      plan: planName,
-      limits: [],
-      note: st ? "Claude Code hasn't reported limits yet: they arrive after its next reply." : "Run install.sh so Claude Code's status line shares its limits.",
-    };
+    if (st) return { plan: planName, limits: [], note: "Claude Code hasn't reported limits yet: they arrive after its next reply." };
+    return { plan: planName, limits: [], note: "Claude Code passes its limits only to its status line command.", needsStatusLine: true };
   },
 };

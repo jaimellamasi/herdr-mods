@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.18
-      - run: node --test agent-cost/test/
+      - run: node --test agent-cost/test/*.test.ts

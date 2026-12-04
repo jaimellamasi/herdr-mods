@@ -30,7 +30,7 @@ Each mod is a folder laid out the way Herdr shares mods: `mods/<name>/` is what 
 `preview.png` is its screenshot, and `test/` holds its tests (not copied).
 
 ```sh
-node --test agent-cost/test/
+node --test agent-cost/test/*.test.ts
 ```
 
 ## License

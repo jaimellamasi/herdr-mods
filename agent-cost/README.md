@@ -106,7 +106,7 @@ add a fixture-based test in `test/`. The panel needs no change.
 ### Tests
 
 ```sh
-node --test test/
+node --test test/*.test.ts
 ```
 
 ### Not covered yet

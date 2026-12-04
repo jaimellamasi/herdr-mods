@@ -112,7 +112,7 @@ async function main() {
   await writeJson(statePath, state);
 
   const report = { tools, watch: ADAPTERS.flatMap((a) => a.watch(ctx)), history: history(state, prices) };
-  process.stdout.write(JSON.stringify(report, null, process.argv.includes("--pretty") ? 2 : 0) + "\n");
+  process.stdout.write(`${JSON.stringify(report, null, process.argv.includes("--pretty") ? 2 : 0)}\n`);
 }
 
 main().catch((e) => {

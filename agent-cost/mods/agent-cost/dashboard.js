@@ -39,7 +39,7 @@ function chart(view, s, t) {
     const area = PathBuilder.fill().add_polygon([...points, [`${x(n - 1)}%`, "100%"], [`${x(0)}%`, "100%"]], true).build();
     const line = PathBuilder.stroke(1.75).add_polygon(points, false).build();
     return [
-      window.paint_path(area, Background.solid(tool.color + "33")).absolute().top(0).left(0).size_full(),
+      window.paint_path(area, Background.solid(`${tool.color}33`)).absolute().top(0).left(0).size_full(),
       window.paint_path(line, Background.solid(tool.color)).absolute().top(0).left(0).size_full(),
     ];
   });
@@ -106,38 +106,47 @@ function stat(label, value, t) {
     .child(div().text_size(18).font_semibold().child(value));
 }
 
-function breakdown(view, s, t) {
-  const cell = (text, w = 90, color = t.foreground) => div().w(w).flex_none().text_right().text_size(12).text_color(color).child(text);
-  const head = (cells) => h_flex().items_center().gap(8).py(6).border_b(1).border_color(t.border).text_size(11).text_color(t.dim).children(cells);
-  const line = (cells) => h_flex().items_center().gap(8).py(7).border_b(1).border_color(t.border).children(cells);
+function tableParts(t) {
+  return {
+    cell: (text, w = 90, color = t.foreground) => div().w(w).flex_none().text_right().text_size(12).text_color(color).child(text),
+    head: (cells) => h_flex().items_center().gap(8).py(6).border_b(1).border_color(t.border).text_size(11).text_color(t.dim).children(cells),
+    line: (cells) => h_flex().items_center().gap(8).py(7).border_b(1).border_color(t.border).children(cells),
+  };
+}
 
-  let table;
-  if (view.breakdown === "day") {
-    table = v_flex()
-      .child(head([div().flex_1().child("Day"), ...s.tools.map((x) => cell(x.label, 90, t.dim)), cell("Total", 90, t.dim), cell("Tokens", 70, t.dim)]))
-      .children(s.byDay.filter((d) => d.tokens > 0).map((d) => line([
-        div().flex_1().text_size(12).child(shortDay(d.day)),
-        ...s.tools.map((x) => cell(d.apps[x.app] ? money(d.apps[x.app]) : "–", 90, t.muted)),
-        cell(money(d.usd)),
-        cell(compact(d.tokens), 70, t.muted),
-      ])));
-  } else {
-    const top = s.models[0]?.usd || 1;
-    table = v_flex()
-      .child(head([div().w(20).child("#"), div().flex_1().child("Model"), cell("Cost", 90, t.dim), cell("Share", 60, t.dim), cell("Tokens", 70, t.dim)]))
-      .children(s.models.map((m, i) => {
-        const icon = programIcon(view.runner.programs.get(m.program), 13);
-        return line([
-          div().w(20).text_size(11.5).text_color(t.dim).child(String(i + 1)),
-          v_flex().flex_1().min_w(0).gap(4)
-            .child(h_flex().items_center().gap(6).when(Boolean(icon), (el) => el.child(icon)).child(div().text_size(12.5).child(m.model)))
-            .child(div().h(2).rounded(1).bg(m.color).w(`${Math.max(1, pct(m.usd, top) * 0.6)}%`)),
-          cell(m.priced ? money(m.usd) : "no price", 90, m.priced ? t.foreground : t.dim),
-          cell(m.priced ? share(m.usd, s.totals.usd) : "–", 60, t.muted),
-          cell(compact(m.tokens), 70, t.muted),
-        ]);
-      }));
-  }
+function dayTable(s, t) {
+  const { cell, head, line } = tableParts(t);
+  return v_flex()
+    .child(head([div().flex_1().child("Day"), ...s.tools.map((x) => cell(x.label, 90, t.dim)), cell("Total", 90, t.dim), cell("Tokens", 70, t.dim)]))
+    .children(s.byDay.filter((d) => d.tokens > 0).map((d) => line([
+      div().flex_1().text_size(12).child(shortDay(d.day)),
+      ...s.tools.map((x) => cell(d.apps[x.app] ? money(d.apps[x.app]) : "–", 90, t.muted)),
+      cell(money(d.usd)),
+      cell(compact(d.tokens), 70, t.muted),
+    ])));
+}
+
+function modelTable(view, s, t) {
+  const { cell, head, line } = tableParts(t);
+  const top = s.models[0]?.usd || 1;
+  return v_flex()
+    .child(head([div().w(20).child("#"), div().flex_1().child("Model"), cell("Cost", 90, t.dim), cell("Share", 60, t.dim), cell("Tokens", 70, t.dim)]))
+    .children(s.models.map((m, i) => {
+      const icon = programIcon(view.runner.programs.get(m.program), 13);
+      return line([
+        div().w(20).text_size(11.5).text_color(t.dim).child(String(i + 1)),
+        v_flex().flex_1().min_w(0).gap(4)
+          .child(h_flex().items_center().gap(6).when(Boolean(icon), (el) => el.child(icon)).child(div().text_size(12.5).child(m.model)))
+          .child(div().h(2).rounded(1).bg(m.color).w(`${Math.max(1, pct(m.usd, top) * 0.6)}%`)),
+        cell(m.priced ? money(m.usd) : "no price", 90, m.priced ? t.foreground : t.dim),
+        cell(m.priced ? share(m.usd, s.totals.usd) : "–", 60, t.muted),
+        cell(compact(m.tokens), 70, t.muted),
+      ]);
+    }));
+}
+
+function breakdown(view, s, t) {
+  const table = view.breakdown === "day" ? dayTable(s, t) : modelTable(view, s, t);
   return v_flex().gap(8)
     .child(h_flex().items_center().justify_between()
       .child(div().text_size(13).font_semibold().child("Breakdown"))

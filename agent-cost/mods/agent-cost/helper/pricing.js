@@ -27,7 +27,7 @@ function reduce(raw) {
 
 async function litellm(cacheDir) {
   const file = join(cacheDir, CACHE_FILE);
-  const age = await stat(file).then((s) => Date.now() - s.mtimeMs, () => Infinity);
+  const age = Date.now() - ((await stat(file).catch(() => null))?.mtimeMs ?? -Infinity);
   if (age < DAY) return readJson(file, {});
   try {
     const res = await fetch(LITELLM_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });

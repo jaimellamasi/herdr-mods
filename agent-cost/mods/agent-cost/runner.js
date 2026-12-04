@@ -62,29 +62,28 @@ export class Runner {
     this.running = true;
     this.lastRun = Date.now();
     cx.spawn(async (cx) => {
-      let error = null;
-      try {
-        const r = await exec("node", [helperPath("cli.js")], { timeout: HELPER_TIMEOUT_MS });
-        if (r.code !== 0) throw new Error(lastLine(r) || `helper exited ${r.code}`);
-        if (r.stdout !== this.output) {
-          this.output = r.stdout;
-          this.report = JSON.parse(r.stdout);
-          cx.notify();
-        }
-        if (!this.watching) {
-          this.watching = true;
-          for (const w of this.report.watch) this.watch(w.dir, w.suffix, cx);
-        }
-      } catch (e) {
-        error = `${e?.message ?? e} (the helper ${NODE_HINT})`;
-      } finally {
-        this.running = false;
-        if (error !== this.error) {
-          this.error = error;
-          cx.notify();
-        }
+      // runHelper resolves to nothing; only a failure gives a message.
+      const error = (await this.runHelper(cx).catch((e) => `${e?.message ?? e} (the helper ${NODE_HINT})`)) ?? null;
+      this.running = false;
+      if (error !== this.error) {
+        this.error = error;
+        cx.notify();
       }
     });
+  }
+
+  async runHelper(cx) {
+    const r = await exec("node", [helperPath("cli.js")], { timeout: HELPER_TIMEOUT_MS });
+    if (r.code !== 0) throw new Error(lastLine(r) || `helper exited ${r.code}`);
+    if (r.stdout !== this.output) {
+      this.output = r.stdout;
+      this.report = JSON.parse(r.stdout);
+      cx.notify();
+    }
+    if (!this.watching) {
+      this.watching = true;
+      for (const w of this.report.watch) this.watch(w.dir, w.suffix, cx);
+    }
   }
 
   /** Wraps Claude Code's status line command so it also saves the limits Claude Code passes it. */

@@ -23,6 +23,6 @@ if (current?.includes(MARK)) {
   const command = current ? `input=$(cat); ${save}printf '%s' "$input" | { ${current}\n}` : `input=$(cat); ${save}`;
   await copyFile(settingsPath, `${settingsPath}.herdr-cost.bak`).catch(() => {});
   settings.statusLine = { ...(settings.statusLine ?? {}), type: "command", command };
-  await writeFile(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+  await writeFile(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
   console.log(`Claude status line now shares its limits (backup: ${settingsPath}.herdr-cost.bak).`);
 }

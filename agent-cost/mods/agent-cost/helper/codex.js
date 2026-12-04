@@ -2,7 +2,7 @@
 // limits from the newest rate_limits those logs reported.
 
 import { join } from "node:path";
-import { filesSince, limit, speedOf, WEEK_MS } from "./common.js";
+import { filesSince, limit, parseLine, speedOf, WEEK_MS } from "./common.js";
 
 const limitsOf = (rl) =>
   [rl?.primary, rl?.secondary].flatMap((w) => limit(w?.used_percent, w?.resets_at * 1000, (w?.window_minutes ?? 0) * 60_000));
@@ -29,17 +29,14 @@ export const codex = {
     for (const line of lines) {
       // The model is set per turn; the tier per thread, again whenever it changes.
       if (line.includes('"turn_context"') || line.includes('"thread_settings_applied"')) {
-        try {
-          const p = JSON.parse(line)?.payload;
-          const settings = p?.thread_settings ?? p;
-          if (typeof settings?.model === "string") memo.model = settings.model;
-          if (settings?.service_tier !== undefined) memo.speed = speedOf(settings.service_tier);
-        } catch {}
+        const p = parseLine(line)?.payload;
+        const settings = p?.thread_settings ?? p;
+        if (typeof settings?.model === "string") memo.model = settings.model;
+        if (settings?.service_tier !== undefined) memo.speed = speedOf(settings.service_tier);
         continue;
       }
       if (!line.includes('"token_count"')) continue;
-      let row;
-      try { row = JSON.parse(line); } catch { continue; }
+      const row = parseLine(line);
       const at = Date.parse(row?.timestamp);
       const rl = row?.payload?.rate_limits;
       if (rl?.primary) memo.limits = { rl, at };
@@ -47,9 +44,9 @@ export const codex = {
       const info = row?.payload?.info;
       const total = info?.total_token_usage;
       if (!total) continue;
-      let prev = memo.prev;
       // A smaller running total means the counter restarted.
-      if (prev && (total.total_tokens ?? 0) < (prev.total_tokens ?? 0)) prev = undefined;
+      const restarted = (total.total_tokens ?? 0) < (memo.prev?.total_tokens ?? 0);
+      const prev = restarted ? undefined : memo.prev;
       const d = (k) => Math.max(0, (total[k] ?? 0) - (prev?.[k] ?? 0));
       memo.prev = total;
 

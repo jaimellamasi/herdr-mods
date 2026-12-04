@@ -47,6 +47,15 @@ export function limit(pct, resetsAt, windowMs) {
 
 export const localDay = (ms) => new Date(ms).toLocaleDateString("en-CA");
 
+/** A log line as JSON, or null for a line that isn't (a log can end mid-write or hold junk). */
+export function parseLine(line) {
+  try {
+    return JSON.parse(line);
+  } catch {
+    return null;
+  }
+}
+
 export const errorText = (e) => String(e?.message ?? e);
 
 export async function readJson(path, fallback) {

@@ -2,7 +2,7 @@
 // is given (saved there by install-statusline.js).
 
 import { join } from "node:path";
-import { filesSince, limit, readJson, SESSION_MS, speedOf, WEEK_MS } from "./common.js";
+import { filesSince, limit, parseLine, readJson, SESSION_MS, speedOf, WEEK_MS } from "./common.js";
 
 /** Written by the status line command install-statusline.js sets up: the JSON Claude Code passes it. */
 export const STATUSLINE_FILE = "claude-statusline.json";
@@ -29,8 +29,7 @@ export const claude = {
     const events = [];
     for (const line of lines) {
       if (!line.includes('"usage"')) continue;
-      let row;
-      try { row = JSON.parse(line); } catch { continue; }
+      const row = parseLine(line);
       const msg = row?.message;
       const u = msg?.usage;
       if (row?.type !== "assistant" || !u || !msg.model || msg.model === "<synthetic>") continue;

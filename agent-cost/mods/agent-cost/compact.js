@@ -9,15 +9,19 @@ import { bar, dot, shareLimitsButton } from "./ui.js";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LOW_LEFT = 5;
 
+function limitColor(w, tool, t) {
+  if (w.left <= LOW_LEFT) return t.ansi1;
+  if (w.runsOutMs !== null) return t.ansi3;
+  return tool.color;
+}
+
 /** "Session ━━━━ 78% left · resets 9m", amber when the pace empties it before the reset, red when nearly empty. */
 function limit(tool, l, now, t) {
   const w = windowState(l, now);
-  let color = tool.color;
-  if (w.runsOutMs !== null) color = t.ansi3;
-  if (w.left <= LOW_LEFT) color = t.ansi1;
+  const color = limitColor(w, tool, t);
   return h_flex().items_center().gap(6).pl(12)
     .child(div().flex_none().min_w(42).text_size(10).text_color(t.dim).child(l.label))
-    .child(div().flex_1().min_w(20).child(bar(w.left, color, tool.color + "26", 3)))
+    .child(div().flex_1().min_w(20).child(bar(w.left, color, `${tool.color}26`, 3)))
     .child(div().flex_none().text_size(10).text_color(color === tool.color ? t.muted : color).child(leftLine(w)));
 }
 
